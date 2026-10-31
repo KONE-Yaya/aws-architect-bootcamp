@@ -1,19 +1,20 @@
-# Lab 01 — AWS VPC & Public Networking
+# Lab 01 - AWS VPC & Public Networking
 
-**AWS Solutions Architect Associate Bootcamp | Terraform | IAM Identity Center**
+**AWS Solutions Architect Associate Bootcamp | Terraform**
 
 ## Overview
 
-Deploy a foundational AWS network using Terraform, with two public subnets across different Availability Zones, an Internet Gateway, and a shared public route table.
+Deploy a foundational AWS network infrastructure for **NovaTech** using Terraform, featuring a custom VPC, two public subnets distributed across different Availability Zones, an Internet Gateway, and a shared public route table.
+
+The infrastructure enables public Internet routing, automatic public IPv4 address assignment for launched instances, and DNS support within the VPC.
 
 **Region:** `eu-west-3` (Paris)  
-**Status:** Completed — deployed, validated, and destroyed.
 
 ## Architecture
 
 ![AWS VPC Architecture](img/lab-01-vpc-architecture.png)
 
-### Architecture Sketchnote
+### Sketchnote
 
 A visual summary of the AWS resources, their relationships, and the complete lab workflow.
 
@@ -23,20 +24,38 @@ A visual summary of the AWS resources, their relationships, and the complete lab
 
 | Resource | Configuration |
 |---|---|
-| VPC | `10.10.0.0/16` |
-| Public Subnet A | `10.10.1.0/24` |
-| Public Subnet B | `10.10.2.0/24` |
-| Availability Zones | 2 distinct AZs |
-| Internet Gateway | Attached to the VPC |
-| Public Route Table | `0.0.0.0/0 → IGW` |
-| Subnet Associations | Both public subnets |
+| VPC | `novatech-lab-vpc` - `10.10.0.0/16` |
+| DNS Support | Enabled |
+| DNS Hostnames | Enabled |
+| Public Subnet A | `novatech-public-subnet-a` - `10.10.1.0/24` |
+| Public Subnet B | `novatech-public-subnet-b` - `10.10.2.0/24` |
+| Availability Zones | First 2 available AZs, dynamically selected |
+| Auto-assign Public IPv4 | Enabled on both public subnets |
+| Internet Gateway | `novatech-lab-igw` - attached to the VPC |
+| Public Route Table | `novatech-public-rtb` |
+| Default Route | `0.0.0.0/0 → Internet Gateway` |
+| Route Table Associations | Both public subnets |
 
-**Total:** 8 Terraform resources.
+**Total:** 8 Terraform-managed resources + 1 AWS Availability Zones data source.
+
+### Terraform Resources
+
+| Terraform Resource | Count |
+|---|---:|
+| `aws_vpc` | 1 |
+| `aws_subnet` | 2 |
+| `aws_internet_gateway` | 1 |
+| `aws_route_table` | 1 |
+| `aws_route` | 1 |
+| `aws_route_table_association` | 2 |
+| **Total** | **8** |
+
+The `aws_availability_zones` data source retrieves available Availability Zones dynamically. The first two returned zones are assigned to the public subnets through Terraform local values.
 
 ## Tech Stack
 
-- **AWS:** VPC, Subnets, Internet Gateway, Route Tables
-- **Terraform:** Infrastructure as Code
+- **AWS:** VPC, Subnets, Internet Gateway, Route Tables, Availability Zones
+- **Terraform:** Infrastructure as Code, data sources, local values, and resource dependencies
 - **AWS IAM Identity Center:** SSO authentication without long-lived access keys
 - **AWS CLI:** Identity verification and resource inspection
 
@@ -46,6 +65,7 @@ A visual summary of the AWS resources, their relationships, and the complete lab
 
 ```powershell
 aws sso login --profile bootcamp
+
 $env:AWS_PROFILE = "bootcamp"
 
 terraform init
@@ -66,11 +86,15 @@ Always review the Terraform plan before applying or destroying resources.
 
 ## Key Learnings
 
-- A **VPC** is regional; each **Subnet** belongs to one Availability Zone.
-- Multiple public subnets can share a **Route Table**.
-- A public subnet needs a route to an **Internet Gateway** for direct Internet routing.
-- Terraform manages resource dependencies through references.
-- **IAM least privilege** must cover both deployment and cleanup.
+- A **VPC** is a regional resource, while each **Subnet** belongs to a single Availability Zone.
+- Terraform **data sources** allow dynamic discovery of available AWS Availability Zones.
+- **Local values** simplify configuration by reusing dynamically retrieved AZ names.
+- Enabling **DNS support and DNS hostnames** provides DNS resolution capabilities within the VPC.
+- `map_public_ip_on_launch = true` enables automatic public IPv4 address assignment for instances launched in the public subnets.
+- Multiple public subnets can share a single **Route Table**.
+- A default route (`0.0.0.0/0`) pointing to an **Internet Gateway** enables Internet routing for public subnets.
+- Terraform manages **resource dependencies** automatically through references.
+- **IAM least privilege** must cover both infrastructure deployment and cleanup.
 - Terraform state and AWS credentials must never be committed to Git.
 
 ### Troubleshooting Highlight
@@ -88,5 +112,3 @@ Adding this read permission allowed Terraform to complete the cleanup.
 - **Final state:** No lab infrastructure remaining
 
 ---
-
-**Next:** Lab 02 — Amazon EC2 in a Public Subnet.

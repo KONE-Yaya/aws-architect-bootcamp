@@ -93,7 +93,7 @@ resource "aws_vpc_endpoint" "ssm" {
   }
 }
 
-# EC2 with user_data(bootstrap data)
+# EC2 AMI Data
 
 data "aws_ami" "amazon_linux_2023" {
   most_recent = true
@@ -113,71 +113,4 @@ data "aws_ami" "amazon_linux_2023" {
     name   = "virtualization-type"
     values = ["hvm"]
   }
-}
-
-resource "aws_instance" "web" {
-  ami                    = data.aws_ami.amazon_linux_2023.id
-  instance_type          = "t3.micro"
-  subnet_id              = aws_subnet.private[0].id
-  vpc_security_group_ids = [aws_security_group.ec2.id]
-
-  associate_public_ip_address = false
-  iam_instance_profile        = aws_iam_instance_profile.ec2.name
-
-  metadata_options {
-    http_endpoint = "enabled"
-    http_tokens   = "required"
-  }
-
-  root_block_device {
-    volume_type = "gp3"
-    volume_size = 8
-    encrypted   = true
-  }
-
-  user_data = <<-EOF
-    #!/bin/bash
-    set -eux
-
-    mkdir -p /opt/bootcamp
-
-    cat > /opt/bootcamp/index.html <<'HTML'
-    <!DOCTYPE html>
-    <html>
-      <head><title>AWS Bootcamp</title></head>
-      <body>
-        <h1>AWS Bootcamp - Lab 02</h1>
-        <p>Private EC2 running on Amazon Linux 2023</p>
-      </body>
-    </html>
-    HTML
-
-    cat > /etc/systemd/system/bootcamp-web.service <<'SERVICE'
-    [Unit]
-    Description=AWS Bootcamp Demo Web Server
-    After=network.target
-
-    [Service]
-    Type=simple
-    ExecStart=/usr/bin/python3 -m http.server 8080 --bind 0.0.0.0 --directory /opt/bootcamp
-    Restart=always
-    User=nobody
-
-    [Install]
-    WantedBy=multi-user.target
-    SERVICE
-
-    systemctl daemon-reload
-    systemctl enable --now bootcamp-web.service
-  EOF
-
-  tags = {
-    Name = "${var.project_name}-web-01"
-    Role = "web"
-  }
-
-  depends_on = [
-    aws_iam_role_policy_attachment.ssm_core,
-    aws_vpc_endpoint.ssm
-  ]
 }
